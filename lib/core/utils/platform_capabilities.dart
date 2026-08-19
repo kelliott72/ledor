@@ -75,4 +75,20 @@ class PlatformCapabilities {
         Platform.isMacOS ||
         Platform.isWindows;
   }
+
+  /// Whether the reader can keep the display from sleeping while a book is
+  /// open. `wakelock_plus` ships bindings for Android, iOS, macOS, Windows
+  /// and Linux; web is excluded because the project has no web target.
+  ///
+  /// On Linux the inhibit goes through `org.freedesktop.ScreenSaver`, which
+  /// some window managers don't expose — there the call fails silently and
+  /// the screen behaves as it does today.
+  static bool get supportsWakelock {
+    if (kIsWeb) return false;
+    return Platform.isAndroid ||
+        Platform.isIOS ||
+        Platform.isLinux ||
+        Platform.isMacOS ||
+        Platform.isWindows;
+  }
 }
