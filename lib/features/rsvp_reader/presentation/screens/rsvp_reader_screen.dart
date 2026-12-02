@@ -12,7 +12,6 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/responsive.dart';
 import '../../../../core/utils/bookmark_snippet.dart';
 import '../../../../core/utils/platform_capabilities.dart';
-import '../../../../core/wakelock/screen_awake_hold.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../epub_import/domain/entities/word_token.dart';
 import '../../domain/entities/rsvp_state.dart';
@@ -52,7 +51,7 @@ class RsvpReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _RsvpReaderScreenState extends ConsumerState<RsvpReaderScreen>
-    with TickerProviderStateMixin, WidgetsBindingObserver, ScreenAwakeHold {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final FocusNode _shortcutsFocusNode = FocusNode(debugLabel: 'RsvpShortcuts');
 
   /// Set to true after we drained [readerPendingSeekProvider] /
@@ -61,48 +60,20 @@ class _RsvpReaderScreenState extends ConsumerState<RsvpReaderScreen>
   /// already null/none.
   bool _pendingConsumed = false;
 
-  /// Whether the app is in the foreground. The wakelock is released while it
-  /// isn't — Android's window flag self-clears, but the Linux D-Bus inhibit
-  /// would otherwise keep the whole session awake behind our back.
-  bool _appResumed = true;
-
-  /// Mirrors `mode == tts && isPlaying`. While the narrator is speaking,
-  /// `audio_service` keeps playback alive with the display off, so holding
-  /// the screen on there would be pure battery burn.
-  bool _ttsNarrating = false;
-
-  /// Captured in initState, used in dispose. `ref` is already marked
-  /// disposed by the time `State.dispose` runs (ConsumerStatefulElement
-  /// unmounts first), so reading it there throws and everything after the
-  /// throw is silently skipped.
-  late final StateController<ReaderSidePanelMode> _sidePanelNotifier;
-
   @override
   void initState() {
     super.initState();
     ref
         .read(rsvpEngineProvider(widget.bookId).notifier)
         .attachVsync(this);
-    _sidePanelNotifier = ref.read(readerSidePanelProvider.notifier);
-    // Observer recovers a stalled TTS stream when the OS backgrounded the
-    // app, and drives the wakelock hold below.
+    // Observer is only used to recover a stalled TTS stream when the OS
+    // backgrounded the app. Cheap to register unconditionally — the
+    // callback is a no-op for the RSVP/scroll/ereader path.
     WidgetsBinding.instance.addObserver(this);
-    _appResumed = WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    _syncWakelock();
   }
-
-  /// Keeps the display awake for as long as the reader owns the foreground.
-  /// The hold is ref-counted by token (this State) so the master-detail book
-  /// switch — which mounts the replacement reader before disposing this one —
-  /// doesn't drop it. Release on unmount is handled by [ScreenAwakeHold].
-  void _syncWakelock() =>
-      setScreenAwake(_appResumed && !_ttsNarrating);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _appResumed = state == AppLifecycleState.resumed;
-    _syncWakelock();
     if (state == AppLifecycleState.resumed) {
       ref
           .read(rsvpEngineProvider(widget.bookId).notifier)
@@ -114,14 +85,17 @@ class _RsvpReaderScreenState extends ConsumerState<RsvpReaderScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _shortcutsFocusNode.dispose();
+    // Snapshot the notifier before super.dispose() — `ref` becomes
+    // invalid the moment the element is unmounted, so reading it inside
+    // the microtask below would throw "Cannot use ref after disposed".
+    final sidePanelNotifier =
+        ref.read(readerSidePanelProvider.notifier);
     // Defer the reset so a replacement reader (e.g. master-detail
     // selection flip) has a chance to set its own panel mode first —
     // the microtask still runs before the next frame.
-    final sidePanelNotifier = _sidePanelNotifier;
     Future.microtask(() {
       sidePanelNotifier.state = ReaderSidePanelMode.none;
     });
-    // super.dispose() runs ScreenAwakeHold.dispose, which drops the hold.
     super.dispose();
   }
 
@@ -162,18 +136,6 @@ class _RsvpReaderScreenState extends ConsumerState<RsvpReaderScreen>
         });
       }
     });
-
-    // Release the wakelock while TTS narrates (audio survives a dark screen)
-    // and take it back when it pauses. `select` collapses to a bool, so this
-    // fires on the flip only — not once per word.
-    ref.listen<bool>(
-      rsvpEngineProvider(widget.bookId)
-          .select((s) => s.mode == ReaderMode.tts && s.isPlaying),
-      (_, narrating) {
-        _ttsNarrating = narrating;
-        _syncWakelock();
-      },
-    );
 
     // Surface TTS errors as a snackbar. The engine writes to ttsErrorProvider
     // when the backend reports a problem (e.g. spd-say missing on Linux).

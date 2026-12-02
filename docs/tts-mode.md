@@ -241,17 +241,6 @@ are driven by `TtsAudioHandler`:
 Linux and Web don't run the audio handler — the engine still works on
 those platforms but TTS pauses when the OS suspends the app.
 
-### Wakelock is released while narrating
-
-The reader keeps the display awake for as long as it's mounted and
-foregrounded (see `lib/core/wakelock/`), but `RsvpReaderScreen` drops
-that hold whenever `mode == tts && isPlaying`: background playback
-already survives a dark screen, so pinning the display on during
-narration would only burn battery. Pausing the narrator takes the hold
-back. The screen state is watched with a `select` that collapses to a
-bool, so the toggle fires on the play/pause flip rather than once per
-spoken word.
-
 ## TTS engine picker
 
 `TtsBackend.getEngines()` lists every alternative engine the backend

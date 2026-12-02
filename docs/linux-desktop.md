@@ -28,17 +28,6 @@ A janela abre em 1280×800 (mínimo 800×600). Título e tamanho são definidos 
 | `supportsShareIntent` (receive_sharing_intent) | ✓ | ✓ | ✗ |
 | `supportsDriveSync` | ✓ | ✗ | ✓ (com credenciais) |
 | `isDesktop` (DropTarget, atalhos) | ✗ | ✗ | ✓ |
-| `supportsWakelock` (tela acesa no reader) | ✓ | ✓ | ✓ (depende do WM) |
-
-Em Linux o wakelock do reader (`wakelock_plus`) fala com `org.freedesktop.ScreenSaver` via D-Bus. GNOME e KDE expõem esse serviço; window managers minimalistas (i3, sway sem `xdg-desktop-portal`, alguns tilings) não. Quando o inhibit falha o erro é logado com `debugPrint('[wakelock] ...')` e engolido — a tela volta a apagar no timeout do sistema, nada mais. Pra conferir se o inhibit pegou com o reader aberto:
-
-```bash
-gdbus call --session --dest org.freedesktop.ScreenSaver \
-  --object-path /org/freedesktop/ScreenSaver \
-  --method org.freedesktop.ScreenSaver.GetActive
-```
-
-Ao contrário do `FLAG_KEEP_SCREEN_ON` do Android (que é um flag de janela e some sozinho quando o app vai pro background), o inhibit D-Bus vale pra sessão inteira — por isso o `RsvpReaderScreen` libera explicitamente o hold em `didChangeAppLifecycleState` quando o app deixa de estar `resumed`.
 
 Em Linux sem credenciais OAuth compiladas (ver "Google Drive sync" abaixo), `supportsDriveSync` é falso e a seção **Sync** das Settings fica oculta.
 
