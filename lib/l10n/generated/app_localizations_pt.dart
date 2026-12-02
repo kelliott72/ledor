@@ -21,6 +21,43 @@ class AppLocalizationsPt extends AppLocalizations {
   String get importBook => 'Importar Livro';
 
   @override
+  String get importNoFilePicker =>
+      'Nenhum diálogo de arquivos encontrado. Instale zenity ou kdialog para escolher arquivos, ou arraste EPUBs para a janela.';
+
+  @override
+  String importingProgress(int current, int total) {
+    return 'Importando $current/$total';
+  }
+
+  @override
+  String importBatchDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count livros importados',
+      one: '1 livro importado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importBatchPartial(int imported, int failed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: '$imported importados',
+      one: '1 importado',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      failed,
+      locale: localeName,
+      other: '$failed com falha',
+      one: '1 com falha',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
   String get emptyLibrary => 'Sua biblioteca está vazia';
 
   @override
@@ -381,6 +418,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get syncNever => 'Nunca';
+
+  @override
+  String get syncOffline =>
+      'Offline — as alterações sincronizam quando a conexão voltar';
 
   @override
   String syncFailed(String error) {

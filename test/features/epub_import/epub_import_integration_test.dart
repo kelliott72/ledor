@@ -42,7 +42,7 @@ class _StubLibrarySyncNotifier extends LibrarySyncNotifier {
   void markSettingsDirty() {}
 
   @override
-  Future<void> triggerSync() async {}
+  Future<void> triggerSync({bool quiet = false}) async {}
 }
 
 void main() {
@@ -100,7 +100,7 @@ void main() {
         await source.writeAsBytes(bytes);
 
         final notifier = container.read(epubImportProvider.notifier);
-        await notifier.importFromPath(source.path);
+        await notifier.importFromPaths([source.path]);
 
         final state = container.read(epubImportProvider);
         expect(state.status, ImportStatus.done);
@@ -153,7 +153,7 @@ void main() {
       await junk.writeAsString('definitely not an epub archive');
 
       final notifier = container.read(epubImportProvider.notifier);
-      await notifier.importFromPath(junk.path);
+      await notifier.importFromPaths([junk.path]);
 
       final state = container.read(epubImportProvider);
       expect(state.status, ImportStatus.error);
@@ -175,7 +175,7 @@ void main() {
         await source.writeAsBytes(bytes);
 
         final notifier = container.read(epubImportProvider.notifier);
-        await notifier.importFromPath(source.path);
+        await notifier.importFromPaths([source.path]);
 
         final state = container.read(epubImportProvider);
         expect(state.status, ImportStatus.done);
@@ -199,9 +199,7 @@ void main() {
       final source = File('${tmp.path}/rt.epub');
       await source.writeAsBytes(bytes);
 
-      await container.read(epubImportProvider.notifier).importFromPath(
-            source.path,
-          );
+      await container.read(epubImportProvider.notifier).importFromPaths([source.path]);
       final bookId =
           container.read(epubImportProvider).importedBookId!;
 
@@ -213,12 +211,12 @@ void main() {
       expect(ch1, isNotNull);
       expect(ch0!.chapterTitle, 'A');
       expect(ch1!.chapterTitle, 'B');
-      // tokensJson é gravado no formato compacto v2 e decodifica de volta
-      // pros mesmos tokens (texto + posições estruturais).
+      // tokensJson is stored in the compact v2 format and decodes back to
+      // the same tokens (text + structural positions).
       expect(TokenCodec.isCompact(ch0.tokensJson), isTrue);
       final tokens0 = TokenCodec.decode(ch0.tokensJson, chapterIndex: 0);
-      // O fixture renderiza o título do capítulo como <h1> no body, então
-      // ele aparece como primeiro token.
+      // The fixture renders the chapter title as an <h1> in the body, so it
+      // shows up as the first token.
       expect(tokens0.map((t) => t.text), ['A', 'one', 'two', 'three.']);
       expect(tokens0.first.isChapterStart, isTrue);
       expect(ch0.wordCount, greaterThan(0));
@@ -241,13 +239,13 @@ void main() {
           ));
 
         final notifier = container.read(epubImportProvider.notifier);
-        await notifier.importFromPath(src1.path);
+        await notifier.importFromPaths([src1.path]);
         final firstId =
             container.read(epubImportProvider).importedBookId!;
         // Move the notifier back to idle so the second import isn't a
         // dedupe pass on top of the first one's state.
         notifier.reset();
-        await notifier.importFromPath(src2.path);
+        await notifier.importFromPaths([src2.path]);
         final secondId =
             container.read(epubImportProvider).importedBookId!;
 
